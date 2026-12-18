@@ -1,0 +1,71 @@
+### FIND-0008-1 端到端确证（fw106 真实 httpd，含认证对照）
+### 日期：2026-10-17
+### 环境：binfmt_misc + chroot + 真实 MIPS httpd（docroot /htdocs/web）
+###       会话按设备真实格式构造（见下），Content-Type: multipart/form-data
+
+=== 会话构造（设备真实格式，来自 sess_validate 的逐指令分析）===
+/var/session/sesscfg = "3600" "128" "16" "0"
+/var/session/1        = 232 (0xe8) 字节
+  +0x00 int32 uptime  = 0x7fffffff   （须 >= sysinfo().uptime）
+  +0x04 int32 uid     = 1            （0<=uid<100 => sess_ispoweruser 返回 1）
+  +0x08 char  key[]   = "abc"        （strcmp 对比 HTTP_COOKIE 解析出的 uid 值）
+=> 请求带 Cookie: uid=abc
+
+=== 载荷 ===
+由 findings/FIND-0008/evidence/gen_poc.py 生成：
+  rec1: signature=wrgnd23_trendnet_tew752dru   （与 /etc/config/image_sign 一致的明文常量）
+  rec2: dev=/var/tmp/PWNED_SEAMA  +  noheader=1
+  payload: "PWNED-BY-FIND-0008 /var/tmp/PWNED_SEAMA\n"（40 字节，MD5 正确填写）
+  multipart body = 500 字节
+
+/etc/config/image_sign = wrgnd23_trendnet_tew752dru   （已确认）
+
+=== 结果矩阵（唯一变量：会话 cookie）===
+
+| # | 条件 | HTTP | 攻击者路径是否被创建 |
+|---|---|---|---|
+| 2 | 无 Cookie（基线） | 301 | **否** |
+| 3 | `Cookie: uid=abc`（有效会话） | 301 | **是** |
+
+=== 证据：攻击者指定路径上出现了攻击者指定内容的文件 ===
+```
+$ ls -la var/tmp/PWNED_SEAMA
+-rw-r----- 1 root root 40  var/tmp/PWNED_SEAMA
+
+$ cat var/tmp/PWNED_SEAMA
+PWNED-BY-FIND-0008 /var/tmp/PWNED_SEAMA
+```
+
+=== 解读 ===
+
+1. **端到端成立**：真实 httpd `execve` 真实 cgibin（binfmt_misc），
+   `seama.cgi` → `sub_406D00` → `sub_406008` → 元数据 `dev=` 作为 `fopen` 路径
+   → 文件被写到**攻击者指定的绝对路径**，内容为**攻击者指定内容**。
+
+2. **认证门确实生效**（这是有价值的对照）：
+   无 cookie 时标记文件**未被创建**，说明 `sess_ispoweruser` 拦住了写操作。
+   ⇒ 该发现**确为"认证后"**，与 finding.md 的定性一致（不是预认证）。
+
+3. **HTTP 响应两者都是 301** —— 这是该 handler 的正常重定向
+   （`Location: …/tools_sys_ulcfg.php?RESULT=…`）。
+   **不能靠 HTTP 状态码判断成败，必须看文件系统副作用。**
+   这与 FIND-0006-1 的情形相反（那里靠 500 vs 301 就能区分）。
+
+4. **此前（macOS qemu 直调）已证明文件落地；本轮补上了 httpd 那一跳**，
+   且用真实设备格式的会话走通了 `sess_ispoweruser`。
+
+=== 定性与限制 ===
+
+| 项 | 结论 |
+|---|---|
+| 类型 | CWE-73（外部可控路径）→ 认证后任意文件写 → 可升级为 root RCE |
+| 认证 | **需认证**（本轮用设备真实会话格式验证） |
+| 写入介质 | 本轮写 `/var/tmp`（rootfs 上的普通目录）；真机上 `/var` 是 **ramfs**（非持久化） |
+| 未做 | 真机（真硬件）验证；以及用 `dev=/htdocs/web/docs/x.txt` 完成 RCE 那一跳的实测 |
+
+=== 复现命令（fw106）===
+```
+python3 findings/FIND-0008/evidence/gen_poc.py /tmp/seama_body.bin /tmp/seama.bin '/var/tmp/PWNED_SEAMA'
+scp /tmp/seama_body.bin /tmp/f0008_rehost.sh fw106:/tmp/
+ssh fw106 'bash /tmp/f0008_rehost.sh'
+```
