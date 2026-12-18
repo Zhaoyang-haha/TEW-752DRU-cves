@@ -1,6 +1,6 @@
 # Pre-Authentication NULL Pointer Dereference in Five Download/Firmware CGI Handlers (Denial of Service)
 
-> **Status:** CVE: Not assigned (identifier requested). Vendor notification: pending. Repository published for coordinated disclosure.
+> **Status:** CVE: Not assigned (identifier requested). Vendor notified 2026-10-17. Repository published for coordinated disclosure.
 
 
 ## Summary
@@ -130,7 +130,7 @@ row of the project's scoring guidance.
 Discovered by Zimo-666 on 2026-10-17 via static reverse engineering of
 `/htdocs/cgibin` and dynamic verification in a firmware rehost.
 
-Vendor notified: pending.
+Vendor notified: 2026-10-17 (security@trendnet.com, support@trendnet.com).
 
 ## Honest limitations
 
