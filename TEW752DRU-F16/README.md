@@ -1,6 +1,6 @@
 # Authenticated OS Command Injection via Unvalidated WAN IPv4 / DS-Lite Configuration Values
 
-> **Status:** CVE: Not assigned (identifier requested). Vendor notification: pending. Repository published for coordinated disclosure.
+> **Status:** CVE: Not assigned (identifier requested). Vendor notified 2026-10-17. Repository published for coordinated disclosure.
 
 
 ## Summary
@@ -190,7 +190,7 @@ interface is LAN-facing in the default configuration.
 Discovered by Zimo-666 on 2026-10-17 via configuration-flow auditing plus static
 reverse engineering, and confirmed dynamically in a firmware rehost.
 
-Vendor notified: pending.
+Vendor notified: 2026-10-17 (security@trendnet.com, support@trendnet.com).
 
 ## Notes on prior art
 
