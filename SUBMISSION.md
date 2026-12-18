@@ -15,7 +15,7 @@ Description is plain text — the form disables markup, so paste the block verba
 | Product | `TEW-752DRU` |
 | Version or Commit | `1.03B01` |
 | Request a CVE | ☑ checked |
-| Vendor contacted beforehand | ☑ **only after** the vendor e-mail has actually been sent |
+| Vendor contacted beforehand | ☑ checked — vendor notified 2026-10-17 (security@trendnet.com, support@trendnet.com) |
 
 ---
 
