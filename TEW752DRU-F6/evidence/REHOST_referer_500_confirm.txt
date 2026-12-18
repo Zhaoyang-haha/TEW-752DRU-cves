@@ -1,0 +1,66 @@
+### FIND-0006-1 端到端确证（fw106 真实 httpd，含精确对照组）
+### 日期：2026-10-17
+### 环境：binfmt_misc + chroot + 真实 MIPS httpd（docroot /htdocs/web），
+###       Content-Type: multipart/form-data（这些 handler 实际接受的类型）
+###
+### 为什么此前测不出来：先前用 application/octet-stream，
+###   handler 在 read_ct_application 阶段就因 "unsupported subtype" 早退，
+###   根本没走到 0x40712c 的 strdup(getenv("HTTP_REFERER"))。
+###   换成 multipart/form-data（文件上传的真实类型）后立刻复现。
+
+=== 结果矩阵（5 个端点 × 2 条件，每个条件前重启 httpd）===
+
+| 端点 | **无 Referer** | **有 Referer** |
+|---|---|---|
+| fwup.cgi      | **HTTP 500** | HTTP 301 |
+| seama.cgi     | **HTTP 500** | HTTP 301 |
+| dlcfg.cgi     | **HTTP 500** | HTTP 301 |
+| dldongle.cgi  | **HTTP 500** | HTTP 301 |
+| dlapn.cgi     | **HTTP 500** | HTTP 301 |
+
+响应体（无 Referer 时）：
+  <title>500 Internal Server Error</title><h1>500 Internal Server Error</h1>
+
+**httpd 本身全程存活**（alive: YES）—— 死的是 CGI 子进程，与"单次请求崩溃、非持续 DoS"的定性一致。
+
+=== 解读 ===
+
+1. **这是一个完美的差分实验**：唯一变量是 `Referer:` 头的有无。
+   - **有 Referer → 301**：handler 走完正常流程，返回重定向
+     （`Location: http://…/tools_sys_ulcfg.php?RESULT=…`）。
+   - **无 Referer → 500**：CGI 子进程在响应前死亡 ⇒ httpd 报 500。
+   两者差异**只能**由该头解释。
+
+2. **同时确证了 FIND-0009 的静态结论**：
+   `httpd` 在客户端不发 `Referer:` 时**不设置** `HTTP_REFERER`
+   ⇒ `getenv("HTTP_REFERER")` 返回 NULL
+   ⇒ `0x0040712c strdup(NULL)` 解引用 NULL ⇒ **SIGSEGV**。
+
+   FIND-0009 是逐指令静态分析（决定性指令 `0x0040D73C sw $s3,0xda4($s2)`：
+   `HTTP_*` 循环的唯一迭代源是"本次实际解析到的请求头条数"）。
+   **本轮用真实环境给了它经验证据** —— 静态与动态在这里完全一致。
+
+3. **5/5 全部命中** —— 不是单个端点的偶发现象。
+
+=== 定性与限制 ===
+
+| 项 | 结论 |
+|---|---|
+| 类型 | CWE-476 NULL Pointer Dereference |
+| 认证 | **预认证**（这 5 个 handler 的分析见 FIND-0006；本轮未触碰鉴权即触发） |
+| 后果 | 单次请求导致 CGI 子进程崩溃（HTTP 500）；**httpd 存活** |
+| 是否持续 DoS | **不是**——cgibin 由 httpd 按请求 spawn，每次请求是独立进程 |
+| 未做 | 真机（真硬件）验证 |
+
+=== 与 FIND-0001 的对照（同环境）===
+FIND-0001 的注入在同一环境下**一次命中**并留下落地文件；
+FIND-0006-1 则是"请求死亡"这一负面后果。
+两者都说明：**真实 httpd → 真实 cgibin 这一跳可用 binfmt_misc 完整复现**，
+这是 macOS qemu-user 做不到的。
+
+=== 复现命令（fw106）===
+```
+bash /tmp/f0006_multipart.sh
+```
+脚本要点：每个端点前重启 httpd；body 为 138 字节的 multipart（含一个 file 部件）；
+`Content-Type: multipart/form-data; boundary=----WALL`；对照条件仅多加 `Referer: http://example/`。
