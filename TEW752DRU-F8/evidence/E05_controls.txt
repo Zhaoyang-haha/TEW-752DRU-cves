@@ -1,0 +1,44 @@
+############ badsig ############
+WARNING: The requested image's platform (linux/amd64) does not match the detected host platform (linux/arm64/v8) and no specific platform was requested
+[init] image_sign = wrgnd23_trendnet_tew752dru
+[init] session record bytes = 232
+[init] body bytes = 486
+[qemu rc=0]
+--- stdout (HTTP response) ---
+HTTP/1.1 301 Moved Permanently
+Location: http://192.168.1.50/tools_sys_ulcfg.php?RESULT=FAIL&REASON=ERR_INVALID_SEAMA
+
+
+--- key syscalls ---
+18 open("/lib/libgcc_s.so.1",O_RDONLY) = 15
+18 open("/lib/libc.so.0",O_RDONLY) = 15
+18 open("/lib/libc.so.0",O_RDONLY) = 15
+18 read(0,0x40800614,486) = 486
+18 open("/var/run/mpfd_18_0.bin",O_RDWR|O_CREAT|O_TRUNC,0666) = 15
+18 open("/var/session/sesscfg",O_RDONLY) = 15
+--- /out after run ---
+(no /out/PWNED_BY_SEAMA)
+--- shell ---
+(NO shell invocation)
+############ legitdev ############
+WARNING: The requested image's platform (linux/amd64) does not match the detected host platform (linux/arm64/v8) and no specific platform was requested
+[init] image_sign = wrgnd23_trendnet_tew752dru
+[init] session record bytes = 232
+[init] body bytes = 494
+[qemu rc=0]
+--- stdout (HTTP response) ---
+HTTP/1.1 301 Moved Permanently
+Location: http://192.168.1.50/tools_sys_ulcfg.php?RESULT=FAIL&REASON=ERR_INVALID_FILE
+
+
+--- key syscalls ---
+18 open("/lib/libgcc_s.so.1",O_RDONLY) = 15
+18 open("/lib/libc.so.0",O_RDONLY) = 15
+18 open("/lib/libc.so.0",O_RDONLY) = 15
+18 read(0,0x40800614,494) = 494
+18 open("/var/run/mpfd_18_0.bin",O_RDWR|O_CREAT|O_TRUNC,0666) = 15
+18 open("/var/session/sesscfg",O_RDONLY) = 15
+--- /out after run ---
+(no /out/PWNED_BY_SEAMA)
+--- shell ---
+(NO shell invocation)
