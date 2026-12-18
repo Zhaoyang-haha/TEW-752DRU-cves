@@ -8,7 +8,7 @@ The same `cgibin` / `httpd` / `xmldbc` binaries and the same service scripts are
 **TEW-751DR v1.03B03** and **TEW733GR v1.03B01** builds from the same vendor firmware line, so the
 findings below should be assumed to affect those models as well unless stated otherwise.
 
-> **Status:** CVE: Not assigned (identifiers requested). Vendor notification: pending.
+> **Status:** CVE: Not assigned (identifiers requested). Vendor notified 2026-10-17.
 > Repository published for coordinated disclosure.
 
 ## Affected product
@@ -87,7 +87,7 @@ integrity impact only and the advisory states explicitly that RCE is not claimed
 ## Disclosure timeline
 
 - 2026-10-17 — findings documented, dynamic verification completed
-- Vendor notification: pending
+- 2026-10-17 — vendor notified (security@trendnet.com, support@trendnet.com)
 - CVE identifiers requested via VulDB — pending
 
 ## Researcher
