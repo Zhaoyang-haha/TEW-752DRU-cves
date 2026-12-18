@@ -1,6 +1,6 @@
 # Authenticated Arbitrary File Write via SEAMA Metadata `dev` Key (Leads to Configuration Partition Overwrite)
 
-> **Status:** CVE: Not assigned (identifier requested). Vendor notification: pending. Repository published for coordinated disclosure.
+> **Status:** CVE: Not assigned (identifier requested). Vendor notified 2026-10-17. Repository published for coordinated disclosure.
 
 
 ## Summary
@@ -180,7 +180,7 @@ impact; the vendor's own `config.bin` demonstrates the persistence path.
 Discovered by Zimo-666 on 2026-10-17 via firmware rehosting and static reverse
 engineering of `/htdocs/cgibin`.
 
-Vendor notified: pending.
+Vendor notified: 2026-10-17 (security@trendnet.com, support@trendnet.com).
 
 ## Notes on prior art
 
