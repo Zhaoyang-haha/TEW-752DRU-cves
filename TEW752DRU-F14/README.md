@@ -1,6 +1,6 @@
 # Pre-Authentication Stack Buffer Over-Write in `authenticationcgi_main` (GET Path Uses Unbounded `strcpy`)
 
-> **Status:** CVE: Not assigned (identifier requested). Vendor notification: pending. Repository published for coordinated disclosure.
+> **Status:** CVE: Not assigned (identifier requested). Vendor notified 2026-10-17. Repository published for coordinated disclosure.
 
 
 ## Summary
@@ -171,7 +171,7 @@ no demonstrated confidentiality or availability impact.
 Discovered by Zimo-666 on 2026-10-17 via static reverse engineering of
 `/htdocs/cgibin` and dynamic probing in a firmware rehost.
 
-Vendor notified: pending.
+Vendor notified: 2026-10-17 (security@trendnet.com, support@trendnet.com).
 
 ## Honest limitations
 
