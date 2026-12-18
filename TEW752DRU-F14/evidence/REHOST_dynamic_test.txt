@@ -1,0 +1,64 @@
+### FIND-0014 动态测试（fw106 真实环境：binfmt_misc + chroot + 真实 MIPS httpd）
+### 日期：2026-10-17
+### 目的：验证"GET 路径无界 strcpy 到 128B 栈缓冲"是否产生可观测后果
+###       （子任务建议：GET 200B → 增至 ~740B → 对照：同样的值走 POST body）
+
+=== 环境 ===
+httpd 真实 MIPS 进程（内核 binfmt_misc 执行），监听 127.0.0.1:49753
+docroot: /htdocs/web（authentication.cgi -> /htdocs/cgibin，与设备一致）
+配置: Specials { CGI { cgi } }
+
+=== 测试矩阵 ===
+
+| # | 方法 | 载荷 | HTTP | httpd 存活 | 响应体 |
+|---|---|---|---|---|---|
+| 1 | GET  | id=200B, password=200B | 200 | YES | {"RESULT":"FAIL","REASON":"ERR_TIMEOUT_OR_BADUID"} |
+| 2 | GET  | id=aaa, password=740B（接近投递上限） | 200 | YES | {"RESULT":"FAIL","REASON":"ERR_TIMEOUT_OR_BADUID"} |
+| 3 | POST | id=200B, password=740B（对照组，有界 strncpy） | 200 | YES | {"RESULT":"FAIL","REASON":"ERR_TIMEOUT_OR_BADUID"} |
+| 4 | GET  | password=1100B（超过 httpd 799B 请求头上限） | 500 | YES | 500 Internal Server Error |
+
+=== 解读 ===
+
+1. 越界写确实发生了：`ERR_TIMEOUT_OR_BADUID` 表明请求已经走到会话校验逻辑，
+   即早已越过 0x40bcc0 / 0x40bd24 两处 strcpy（200B 与 740B 都远超 128B 缓冲）。
+
+2. 但没有产生任何可观测后果：
+   - 200B 与 740B 均返回正常的 200 业务响应，不是崩溃；
+   - httpd 全程存活，未重启、未丢连接；
+   - 740B 已接近 httpd 的 799B 请求头上限，即在可投递的最大尺寸下仍无崩溃。
+
+3. 对照组无法区分（诚实说明）：POST 与 GET 返回完全相同的错误响应，
+   因此本测试不能通过"是否崩溃"来反证 POST 的有界性 ——
+   两者的差异在静态层面已由 strncpy(...,0x7f) vs strcpy 证明（见 analysis.md），
+   但动态层面没有出现可区分的行为差异。
+
+4. size 1100 的 500 不是溢出导致的：1100B 超过了 httpd 799B 请求头读取上限，
+   属于 httpd 层的拒收（请求头被截断 → CGI 链错误），与 authenticationcgi_main 的溢出无关。
+
+=== 对结论的影响（重要，下调影响评估）===
+
+| 断言 | 状态 |
+|---|---|
+| GET 路径用无界 strcpy 写入 128B 栈缓冲 | 静态确证（POST 用 strncpy(...,0x7f) 反证容量） |
+| 该越界写在真实 httpd 下确实被执行 | 动态确认（请求走到会话校验，已越过两处 strcpy） |
+| 可观测的崩溃 / DoS | 未复现（200B、740B 均无崩溃；740B 已近投递上限） |
+| 控制流劫持 / RCE | 不可能（$ra 距 $sp+0x610 有 3236B，投递上限 ~750B） |
+
+⇒ FIND-0014 的影响应下调为：
+   "预认证栈越界写（静态确证 + 动态确认已执行），但在可投递尺寸内未产生可观测后果；
+   无控制流劫持；实际影响为内存破坏（可能污染会话/账户记录），DoS 未获证实。"
+
+子任务原来把 "likely DoS" 列为影响之一，本次动态测试未能支持该条 —— 应降级为"未证实"。
+
+=== 与 FIND-0001 的对比（为何结果不同）===
+
+FIND-0001 在同环境下一次命中（标记文件落地），因为它的 sink 是 system()，后果直接可见；
+FIND-0014 的后果是写坏栈上局部变量，而该函数随后并没有以会崩溃的方式使用这些变量 ——
+这也是它"真实但低危"的原因。
+
+=== 未做 ===
+
+- 未测：带有效 uid/session 的 GET（那样才会真正使用被污染的会话记录字段）；
+  若能构造，或可观察到"会话记录里 ip 字段变成攻击者数据"的状态污染，
+  这是比"崩溃"更贴切的验证方向。
+- 未做真机验证。
